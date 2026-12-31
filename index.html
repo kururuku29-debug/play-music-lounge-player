@@ -1,9 +1,26 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play Music Lounge Player</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>body{font-family:system-ui;background:#111827;color:#fff;margin:0;padding:24px}.card{background:#1f2937;border-radius:20px;padding:20px;margin:16px 0}button{background:#ec4899;color:white;border:0;border-radius:999px;padding:12px 20px;font-size:16px}.muted{color:#cbd5e1;font-size:14px}a{color:#93c5fd}</style></head><body><h1>🎧 Play Music Lounge</h1><p class="muted">Prototype Mini App player — direct stream, tanpa pesan audio di chat.</p><div id="list"></div><script>
-const tracks=[
-{id:'carefree',title:'Carefree',artist:'Kevin MacLeod',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3'},
-{id:'bossa-antigua',title:'Bossa Antigua',artist:'Kevin MacLeod',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3'}];
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play Music Lounge Player</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>body{font-family:system-ui;background:#111827;color:#fff;margin:0;padding:20px 20px 170px}.card{background:#1f2937;border-radius:20px;padding:18px;margin:14px 0;cursor:pointer}.muted{color:#cbd5e1;font-size:14px}button{background:#ec4899;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;margin:4px}button.ghost{background:#374151}#player{position:fixed;left:12px;right:12px;bottom:12px;background:#1f2937;border:1px solid #374151;border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}audio{width:100%}.track.active{outline:2px solid #ec4899}</style></head>
+<body><h1>🎧 Play Music Lounge</h1><div id="app"></div>
+<div id="player" hidden><div id="now"></div><audio id="audio" controls preload="none"></audio><div><button class="ghost" id="prev">⏮ Prev</button><button id="toggle">▶️ Play</button><button class="ghost" id="next">⏭ Next</button></div><div class="muted">Autoplay next aktif di dalam album.</div></div>
+<script>
+const catalog=[{id:'kevin-macleod-test',title:'Kevin MacLeod — Lounge Test',artist:'Kevin MacLeod',tracks:[
+{id:'carefree',title:'Carefree',artist:'Kevin MacLeod',license:'CC BY 4.0',credit:'Kevin MacLeod (incompetech.com)',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3'},
+{id:'bossa-antigua',title:'Bossa Antigua',artist:'Kevin MacLeod',license:'CC BY 4.0',credit:'Kevin MacLeod (incompetech.com)',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3'}]}];
+const app=document.getElementById('app'),player=document.getElementById('player'),audio=document.getElementById('audio'),now=document.getElementById('now'),toggle=document.getElementById('toggle');
+let album=null,index=0;
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function showAlbums(){album=null;app.innerHTML='<p class="muted">Pilih album:</p>'+catalog.map((a,i)=>`<div class="card" onclick="showAlbum(${i})"><h2>💿 ${esc(a.title)}</h2><p>${esc(a.artist)}<br><span class="muted">${a.tracks.length} lagu</span></p></div>`).join('');}
+function showAlbum(i,startTrackId){album=catalog[i];app.innerHTML=`<button class="ghost" onclick="showAlbums()">⬅️ Album</button><h2>💿 ${esc(album.title)}</h2><p class="muted">${esc(album.artist)} • ${album.tracks.length} lagu • autoplay next</p>`+album.tracks.map((t,j)=>`<div class="card track" id="track-${j}" onclick="playTrack(${j},true)"><h3>🎵 ${esc(t.title)}</h3><p>${esc(t.artist)}<br><span class="muted">${esc(t.credit)} • ${esc(t.license)}</span></p></div>`).join('');const start=startTrackId?album.tracks.findIndex(t=>t.id===startTrackId):-1;if(start>=0)playTrack(start,false);}
+function playTrack(i,autoplay){if(!album)return;index=(i+album.tracks.length)%album.tracks.length;const t=album.tracks[index];player.hidden=false;now.innerHTML=`<strong>🎵 ${esc(t.title)}</strong><br><span class="muted">${esc(t.artist)} • ${esc(album.title)} • ${index+1}/${album.tracks.length}</span>`;document.querySelectorAll('.track').forEach((el,j)=>el.classList.toggle('active',j===index));if(audio.dataset.track!==t.id){audio.src=t.src;audio.dataset.track=t.id;}if(autoplay)audio.play().catch(()=>{});toggle.textContent=audio.paused?'▶️ Play':'⏸ Pause';}
+audio.addEventListener('ended',()=>playTrack(index+1,true));
+audio.addEventListener('play',()=>toggle.textContent='⏸ Pause');
+audio.addEventListener('pause',()=>toggle.textContent='▶️ Play');
+toggle.onclick=()=>audio.paused?audio.play():audio.pause();
+document.getElementById('next').onclick=()=>playTrack(index+1,true);
+document.getElementById('prev').onclick=()=>playTrack(index-1,true);
 const wanted=new URLSearchParams(location.search).get('track');
-const list=document.getElementById('list');
-for(const t of tracks){const d=document.createElement('div');d.className='card';d.innerHTML=`<h2>🎵 ${t.title}</h2><p>${t.artist} (incompetech.com)<br><span class="muted">CC BY 4.0</span></p><audio controls preload="none" style="width:100%" src="${t.src}"></audio>`;list.appendChild(d);if(t.id===wanted){d.scrollIntoView();}}
+const wantedAlbum=catalog.findIndex(a=>a.tracks.some(t=>t.id===wanted));
+if(wantedAlbum>=0)showAlbum(wantedAlbum,wanted);else showAlbums();
 if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();}
 </script></body></html>
