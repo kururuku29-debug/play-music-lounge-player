@@ -1,28 +1,289 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play Music Lounge Player</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>body{font-family:system-ui;background:#111827;color:#fff;margin:0;padding:20px 20px 170px}.card{background:#1f2937;border-radius:20px;padding:18px;margin:14px 0;cursor:pointer}.muted{color:#cbd5e1;font-size:14px}button{background:#ec4899;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;margin:4px}button.ghost{background:#374151}#player{position:fixed;left:12px;right:12px;bottom:12px;background:#1f2937;border:1px solid #374151;border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}audio{width:100%}.track.active{outline:2px solid #ec4899}</style></head>
-<body><h1>🎧 Play Music Lounge</h1><div id="app"></div>
-<div id="player" hidden><div id="now"></div><audio id="audio" controls preload="none"></audio><div><button class="ghost" id="prev">⏮ Prev</button><button id="toggle">▶️ Play</button><button class="ghost" id="next">⏭ Next</button></div><div class="muted">Autoplay next aktif di dalam album.</div></div>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Play Music Lounge</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:#fff;margin:0;min-height:100vh;
+    padding:18px 16px 260px;
+    background:
+      radial-gradient(120px 120px at 88% 6%, rgba(255,236,170,.55), rgba(255,236,170,0) 70%),
+      radial-gradient(600px 400px at 15% 0%, rgba(236,72,153,.28), rgba(236,72,153,0) 70%),
+      radial-gradient(700px 500px at 90% 30%, rgba(59,90,246,.30), rgba(59,90,246,0) 70%),
+      linear-gradient(180deg,#0b1026 0%,#141a38 45%,#1d1230 100%);
+    background-attachment:fixed;
+  }
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  h1{font-size:26px;margin:2px 0 2px}
+  .tagline{color:#c7cdea;font-size:14px;margin:0 0 14px}
+  .lang{display:flex;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);
+    border-radius:999px;padding:3px;flex:none}
+  .lang button{background:transparent;color:#dbe2ff;border:0;border-radius:999px;
+    padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  .lang button.on{background:#ec4899;color:#fff}
+  .search{width:100%;border:1px solid rgba(255,255,255,.22);background:rgba(10,14,34,.55);
+    color:#fff;border-radius:16px;padding:13px 15px;font-size:16px;outline:none;margin:4px 0 16px}
+  .search::placeholder{color:#9aa6cf}
+  .card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+    border-radius:20px;padding:16px;margin:12px 0;cursor:pointer;backdrop-filter:blur(8px)}
+  .card h2,.card h3{margin:0 0 6px}
+  .muted{color:#c7cdea;font-size:14px}
+  .bio{color:#e6eaff;font-size:15px;line-height:1.55}
+  button.btn{background:#ec4899;color:#fff;border:0;border-radius:999px;
+    padding:10px 16px;font-size:15px;margin:4px;cursor:pointer}
+  button.ghost{background:rgba(255,255,255,.12);color:#fff}
+  .track.active{outline:2px solid #ec4899}
+  .badge{display:inline-block;background:rgba(236,72,153,.22);border:1px solid rgba(236,72,153,.55);
+    color:#ffd7ea;border-radius:999px;padding:2px 9px;font-size:12px;margin-right:6px}
+  #player{position:fixed;left:12px;right:12px;bottom:76px;z-index:5;
+    background:rgba(16,20,44,.92);border:1px solid rgba(255,255,255,.18);
+    border-radius:22px;padding:14px;box-shadow:0 14px 36px rgba(0,0,0,.5);backdrop-filter:blur(12px)}
+  audio{width:100%;margin-top:8px}
+  .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #tabs{position:fixed;left:12px;right:12px;bottom:12px;z-index:6;display:flex;gap:6px;
+    background:rgba(16,20,44,.94);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:8px}
+  #tabs button{flex:1;background:transparent;color:#c7cdea;border:0;border-radius:14px;
+    padding:10px 4px;font-size:14px;font-weight:600;cursor:pointer}
+  #tabs button.on{background:#ec4899;color:#fff}
+  .iconbtn{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:999px;
+    padding:7px 12px;font-size:14px;cursor:pointer;margin-right:6px}
+  .iconbtn.on{background:#ec4899}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🎧 Play Music Lounge</h1>
+    <p class="tagline" id="tagline"></p>
+  </div>
+  <div class="lang" role="group" aria-label="Language">
+    <button id="lang-id" onclick="setLang('id')">ID</button>
+    <button id="lang-en" onclick="setLang('en')">EN</button>
+  </div>
+</header>
+
+<input class="search" id="search" type="search" autocomplete="off">
+<div id="app"></div>
+
+<nav id="tabs">
+  <button id="tab-home" onclick="goArtists()"></button>
+  <button id="tab-fav" onclick="goFavorites()"></button>
+  <button id="tab-playlist" onclick="goPlaylist()"></button>
+</nav>
+<div id="player" hidden>
+  <div id="now"></div>
+  <audio id="audio" controls preload="none"></audio>
+  <div class="row">
+    <button class="btn ghost" id="prev">⏮</button>
+    <button class="btn" id="toggle">▶️</button>
+    <button class="btn ghost" id="next">⏭</button>
+    <span class="muted" id="autoplay-note"></span>
+  </div>
+</div>
+
 <script>
-const catalog=[{artistId:'kevin-macleod',id:'kevin-macleod-test',title:'Kevin MacLeod — Lounge Test',artist:'Kevin MacLeod',tracks:[
-{id:'carefree',title:'Carefree',artist:'Kevin MacLeod',license:'CC BY 4.0',credit:'Kevin MacLeod (incompetech.com)',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3'},
-{id:'bossa-antigua',title:'Bossa Antigua',artist:'Kevin MacLeod',license:'CC BY 4.0',credit:'Kevin MacLeod (incompetech.com)',src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3'}]}];
-const app=document.getElementById('app'),player=document.getElementById('player'),audio=document.getElementById('audio'),now=document.getElementById('now'),toggle=document.getElementById('toggle');
-let album=null,index=0;
-function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function showArtists(){album=null;const seen={};catalog.forEach(a=>{seen[a.artistId]=seen[a.artistId]||{name:a.artist,albums:0,tracks:0};seen[a.artistId].albums++;seen[a.artistId].tracks+=a.tracks.length;});app.innerHTML='<p class="muted">Pilih artist:</p>'+Object.entries(seen).map(([id,a])=>`<div class="card" onclick="showArtist('${id}')"><h2>🎤 ${esc(a.name)}</h2><p><span class="muted">${a.albums} album • ${a.tracks} lagu</span></p></div>`).join('');}
-function showArtist(artistId){album=null;const albums=catalog.map((a,i)=>[a,i]).filter(([a])=>a.artistId===artistId);const name=albums[0]?.[0].artist||'';app.innerHTML=`<button class="ghost" onclick="showArtists()">⬅️ Artist</button><h2>🎤 ${esc(name)}</h2><p class="muted">${albums.length} album</p>`+albums.map(([a,i])=>`<div class="card" onclick="showAlbum(${i})"><h3>💿 ${esc(a.title)}</h3><p><span class="muted">${a.tracks.length} lagu</span></p></div>`).join('');}
-function showAlbums(){showArtists();}
-function showAlbum(i,startTrackId){album=catalog[i];app.innerHTML=`<button class="ghost" onclick="showArtist(album.artistId)">⬅️ ${esc(album.artist)}</button><h2>💿 ${esc(album.title)}</h2><p class="muted">${esc(album.artist)} • ${album.tracks.length} lagu • autoplay next</p>`+album.tracks.map((t,j)=>`<div class="card track" id="track-${j}" onclick="playTrack(${j},true)"><h3>🎵 ${esc(t.title)}</h3><p>${esc(t.artist)}<br><span class="muted">${esc(t.credit)} • ${esc(t.license)}</span></p></div>`).join('');const start=startTrackId?album.tracks.findIndex(t=>t.id===startTrackId):-1;if(start>=0)playTrack(start,false);}
-function playTrack(i,autoplay){if(!album)return;index=(i+album.tracks.length)%album.tracks.length;const t=album.tracks[index];player.hidden=false;now.innerHTML=`<strong>🎵 ${esc(t.title)}</strong><br><span class="muted">${esc(t.artist)} • ${esc(album.title)} • ${index+1}/${album.tracks.length}</span>`;document.querySelectorAll('.track').forEach((el,j)=>el.classList.toggle('active',j===index));if(audio.dataset.track!==t.id){audio.src=t.src;audio.dataset.track=t.id;}if(autoplay)audio.play().catch(()=>{});toggle.textContent=audio.paused?'▶️ Play':'⏸ Pause';}
-audio.addEventListener('ended',()=>playTrack(index+1,true));
-audio.addEventListener('play',()=>toggle.textContent='⏸ Pause');
-audio.addEventListener('pause',()=>toggle.textContent='▶️ Play');
+const I18N = {
+  id:{tagline:'Wiki musik + player legal 🌙',search:'Cari artis, album, atau lagu…',
+      chooseArtist:'Pilih artis',album:'album',song:'lagu',songs:'lagu',
+      backArtists:'⬅️ Artis',autoplay:'Autoplay lagu berikutnya di album ini',
+      noResult:'Tidak ditemukan.',results:'Hasil pencarian',play:'▶️ Putar',pause:'⏸ Jeda',home:'🏠 Home',favorite:'❤️ Favorite',playlist:'🎶 Playlist',addPlaylist:'＋ Playlist',inPlaylist:'✓ Di Playlist',emptyFav:'Belum ada lagu favorite. Tap ❤️ di lagu.',emptyPlaylist:'Playlist masih kosong. Tap ＋ Playlist di lagu.',remove:'Hapus'},
+  en:{tagline:'Music wiki + legal player 🌙',search:'Search artist, album, or song…',
+      chooseArtist:'Choose an artist',album:'album',song:'song',songs:'songs',
+      backArtists:'⬅️ Artists',autoplay:'Autoplay next song in this album',
+      noResult:'No results.',results:'Search results',play:'▶️ Play',pause:'⏸ Pause',home:'🏠 Home',favorite:'❤️ Favorites',playlist:'🎶 Playlist',addPlaylist:'＋ Playlist',inPlaylist:'✓ In Playlist',emptyFav:'No favorite songs yet. Tap ❤️ on a song.',emptyPlaylist:'Playlist is empty. Tap ＋ Playlist on a song.',remove:'Remove'}
+};
+
+const catalog=[{
+  artistId:'kevin-macleod',id:'kevin-macleod-test',
+  title:'Kevin MacLeod — Lounge Test',artist:'Kevin MacLeod',
+  genre:'Instrumental / library music',years:'2000s–present',
+  bio:{id:'Komposer Amerika yang merilis ribuan lagu instrumental lisensi terbuka lewat Incompetech, banyak dipakai di film, game, dan video.',
+       en:'American composer who releases thousands of open-licence instrumental tracks through Incompetech, widely used in film, games, and video.'},
+  tracks:[
+    {id:'carefree',title:'Carefree',artist:'Kevin MacLeod',license:'CC BY 4.0',
+     credit:'Kevin MacLeod (incompetech.com)',
+     src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3'},
+    {id:'bossa-antigua',title:'Bossa Antigua',artist:'Kevin MacLeod',license:'CC BY 4.0',
+     credit:'Kevin MacLeod (incompetech.com)',
+     src:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3'}
+  ]
+}];
+
+const app=document.getElementById('app'),player=document.getElementById('player'),
+      audio=document.getElementById('audio'),now=document.getElementById('now'),
+      toggle=document.getElementById('toggle'),searchBox=document.getElementById('search');
+let lang=localStorage.getItem('pml-lang')||'id';
+let view={name:'artists'},album=null,index=0,queue=[];
+let favorites=JSON.parse(localStorage.getItem('pml-favorites')||'[]');
+let playlist=JSON.parse(localStorage.getItem('pml-playlist')||'[]');
+const saveLists=()=>{localStorage.setItem('pml-favorites',JSON.stringify(favorites));localStorage.setItem('pml-playlist',JSON.stringify(playlist));};
+const allTracks=()=>catalog.flatMap((a,i)=>a.tracks.map(tr=>({albumIndex:i,album:a,track:tr})));
+const findTrack=id=>allTracks().find(x=>x.track.id===id);
+const t=()=>I18N[lang];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setLang(next){
+  lang=next;localStorage.setItem('pml-lang',lang);
+  document.documentElement.lang=lang;
+  document.getElementById('tagline').textContent=t().tagline;
+  searchBox.placeholder=t().search;
+  document.getElementById('autoplay-note').textContent=t().autoplay;
+  document.getElementById('lang-id').classList.toggle('on',lang==='id');
+  document.getElementById('lang-en').classList.toggle('on',lang==='en');
+  toggle.textContent=audio.paused?t().play:t().pause;
+  document.getElementById('tab-home').textContent=t().home;
+  document.getElementById('tab-fav').textContent=t().favorite;
+  document.getElementById('tab-playlist').textContent=t().playlist;
+  render();
+}
+
+function artists(){
+  const seen={};
+  catalog.forEach(a=>{
+    seen[a.artistId]=seen[a.artistId]||{name:a.artist,albums:0,tracks:0,genre:a.genre,years:a.years,bio:a.bio};
+    seen[a.artistId].albums++;seen[a.artistId].tracks+=a.tracks.length;
+  });
+  return seen;
+}
+
+function render(){
+  document.getElementById('tab-home').classList.toggle('on',['artists','artist','album'].includes(view.name));
+  document.getElementById('tab-fav').classList.toggle('on',view.name==='favorites');
+  document.getElementById('tab-playlist').classList.toggle('on',view.name==='playlist');
+  if(view.name==='artist')return showArtist(view.artistId);
+  if(view.name==='album')return showAlbum(view.albumIndex);
+  if(view.name==='favorites')return showList('favorites');
+  if(view.name==='playlist')return showList('playlist');
+  return showArtists();
+}
+function trackButtons(id){
+  return `<p><button class="iconbtn ${favorites.includes(id)?'on':''}" onclick="event.stopPropagation();toggleFav('${id}')">❤️</button>`+
+  `<button class="iconbtn ${playlist.includes(id)?'on':''}" onclick="event.stopPropagation();togglePlaylist('${id}')">${playlist.includes(id)?t().inPlaylist:t().addPlaylist}</button></p>`;
+}
+function toggleFav(id){favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];saveLists();render();}
+function togglePlaylist(id){playlist=playlist.includes(id)?playlist.filter(x=>x!==id):[...playlist,id];saveLists();render();}
+function goFavorites(){view={name:'favorites'};searchBox.value='';render();}
+function goPlaylist(){view={name:'playlist'};searchBox.value='';render();}
+function showList(kind){
+  const ids=kind==='favorites'?favorites:playlist;
+  const items=ids.map(findTrack).filter(Boolean);
+  app.innerHTML=`<h2>${kind==='favorites'?t().favorite:t().playlist}</h2><p class="muted">${items.length} ${items.length===1?t().song:t().songs}</p>`+
+   (items.length?items.map((x,j)=>`
+     <div class="card track" onclick="playQueue('${kind}',${j})">
+       <h3>🎵 ${esc(x.track.title)}</h3>
+       <p class="muted">${esc(x.track.artist)} • ${esc(x.album.title)}</p>
+       ${trackButtons(x.track.id)}
+     </div>`).join(''):`<p class="muted">${kind==='favorites'?t().emptyFav:t().emptyPlaylist}</p>`);
+}
+function playQueue(kind,pos){
+  const ids=kind==='favorites'?favorites:playlist;
+  queue=ids.map(findTrack).filter(Boolean);
+  playAt(pos,true);
+}
+
+function showArtists(push=true){
+  if(push)view={name:'artists'};
+  album=null;
+  app.innerHTML=`<p class="muted">${t().chooseArtist}</p>`+
+    Object.entries(artists()).map(([id,a])=>`
+      <div class="card" onclick="goArtist('${id}')">
+        <h2>🎤 ${esc(a.name)}</h2>
+        <p class="muted">${esc(a.genre||'')} • ${a.albums} ${t().album} • ${a.tracks} ${a.tracks===1?t().song:t().songs}</p>
+      </div>`).join('');
+}
+function goArtist(id){view={name:'artist',artistId:id};render();}
+function goArtists(){view={name:'artists'};render();}
+function goAlbum(i){view={name:'album',albumIndex:i};render();}
+
+function showArtist(artistId){
+  album=null;
+  const albums=catalog.map((a,i)=>[a,i]).filter(([a])=>a.artistId===artistId);
+  const first=albums[0]?.[0]||{};
+  app.innerHTML=`
+    <button class="btn ghost" onclick="goArtists()">${t().backArtists}</button>
+    <h2>🎤 ${esc(first.artist||'')}</h2>
+    <p><span class="badge">${esc(first.genre||'')}</span><span class="badge">${esc(first.years||'')}</span></p>
+    <p class="bio">${esc(first.bio?.[lang]||first.bio?.id||'')}</p>
+    <p class="muted">${albums.length} ${t().album}</p>`+
+    albums.map(([a,i])=>`
+      <div class="card" onclick="goAlbum(${i})">
+        <h3>💿 ${esc(a.title)}</h3>
+        <p class="muted">${a.tracks.length} ${a.tracks.length===1?t().song:t().songs}</p>
+      </div>`).join('');
+}
+
+function showAlbum(i,startTrackId){
+  album=catalog[i];
+  app.innerHTML=`
+    <button class="btn ghost" onclick="goArtist('${album.artistId}')">⬅️ ${esc(album.artist)}</button>
+    <h2>💿 ${esc(album.title)}</h2>
+    <p class="muted">${esc(album.artist)} • ${album.tracks.length} ${album.tracks.length===1?t().song:t().songs}</p>`+
+    album.tracks.map((tr,j)=>`
+      <div class="card track" id="track-${j}" onclick="playTrack(${j},true)">
+        <h3>🎵 ${esc(tr.title)}</h3>
+        <p>${esc(tr.artist)}<br><span class="muted">${esc(tr.credit)} • ${esc(tr.license)}</span></p>
+        ${trackButtons(tr.id)}
+      </div>`).join('');
+  const start=startTrackId?album.tracks.findIndex(tr=>tr.id===startTrackId):-1;
+  if(start>=0)playTrack(start,false);
+  else markActive();
+}
+
+function markActive(){
+  document.querySelectorAll('.track').forEach((el,j)=>el.classList.toggle('active',j===index&&!player.hidden));
+}
+
+function playTrack(i,autoplay){
+  if(!album)return;
+  queue=album.tracks.map(tr=>({albumIndex:catalog.indexOf(album),album,track:tr}));
+  playAt(i,autoplay);
+}
+function playAt(i,autoplay){
+  if(!queue.length)return;
+  index=(i+queue.length)%queue.length;
+  const {album:alb,track:tr}=queue[index];
+  player.hidden=false;
+  now.innerHTML=`<strong>🎵 ${esc(tr.title)}</strong><br>
+    <span class="muted">${esc(tr.artist)} • ${esc(alb.title)} • ${index+1}/${queue.length}</span>`;
+  if(audio.dataset.track!==tr.id){audio.src=tr.src;audio.dataset.track=tr.id;}
+  markActive();
+  if(autoplay)audio.play().catch(()=>{});
+  toggle.textContent=audio.paused?t().play:t().pause;
+}
+
+searchBox.addEventListener('input',()=>{
+  const q=searchBox.value.trim().toLowerCase();
+  if(!q){render();return;}
+  const hits=[];
+  catalog.forEach((a,i)=>a.tracks.forEach((tr,j)=>{
+    if((tr.title+' '+tr.artist+' '+a.title).toLowerCase().includes(q))hits.push([a,i,tr,j]);
+  }));
+  app.innerHTML=`<p class="muted">${t().results}: ${hits.length}</p>`+
+    (hits.length?hits.map(([a,i,tr,j])=>`
+      <div class="card" onclick="view={name:'album',albumIndex:${i}};showAlbum(${i});playTrack(${j},true)">
+        <h3>🎵 ${esc(tr.title)}</h3>
+        <p class="muted">${esc(tr.artist)} • ${esc(a.title)}</p>
+      </div>`).join(''):`<p class="muted">${t().noResult}</p>`);
+});
+
+audio.addEventListener('ended',()=>playAt(index+1,true));
+audio.addEventListener('play',()=>toggle.textContent=t().pause);
+audio.addEventListener('pause',()=>toggle.textContent=t().play);
 toggle.onclick=()=>audio.paused?audio.play():audio.pause();
-document.getElementById('next').onclick=()=>playTrack(index+1,true);
-document.getElementById('prev').onclick=()=>playTrack(index-1,true);
+document.getElementById('next').onclick=()=>playAt(index+1,true);
+document.getElementById('prev').onclick=()=>playAt(index-1,true);
+
 const wanted=new URLSearchParams(location.search).get('track');
-const wantedAlbum=catalog.findIndex(a=>a.tracks.some(t=>t.id===wanted));
-if(wantedAlbum>=0)showAlbum(wantedAlbum,wanted);else showArtists();
+const wantedAlbum=catalog.findIndex(a=>a.tracks.some(tr=>tr.id===wanted));
+if(wantedAlbum>=0)view={name:'album',albumIndex:wantedAlbum};
+setLang(lang);
+if(wantedAlbum>=0)showAlbum(wantedAlbum,wanted);
 if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();}
-</script></body></html>
+</script>
+</body>
+</html>
